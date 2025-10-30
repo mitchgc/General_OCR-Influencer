@@ -1,0 +1,27 @@
+{
+  "name": "influencer-analysis-app",
+  "version": "1.0.0",
+  "description": "AI-powered influencer content analysis using Ollama qwen2.5vl:7b",
+  "scripts": {
+    "start": "cd influencer-backend && npm run start:prod",
+    "dev": "cd influencer-backend && npm run start:dev",
+    "backend": "cd influencer-backend && npm run start:dev", 
+    "install": "cd influencer-backend && npm install",
+    "build": "cd influencer-backend && npm run build",
+    "test": "cd influencer-backend && npm run test",
+    "lint": "cd influencer-backend && npm run lint"
+  },
+  "keywords": [
+    "influencer-analysis",
+    "content-analysis", 
+    "ai",
+    "ollama",
+    "qwen2.5vl",
+    "nestjs"
+  ],
+  "author": "Claude Code",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Influencer Analysis API</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            min-height: 100px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: #f9f9f9;
+        }
+        .error {
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+            color: #721c24;
+        }
+        .image-item {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .image-preview {
+            max-width: 200px;
+            max-height: 200px;
+            object-fit: cover;
+            border-radius: 4px;
+            margin-right: 15px;
+        }
+        .caption-input-container {
+            flex: 1;
+        }
+        .caption-input-container label {
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #555;
+        }
+        .caption-input {
+            width: 100%;
+            min-height: 80px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            resize: vertical;
+        }
+        .results-container {
+            margin-top: 20px;
+        }
+        .results-tabs {
+            display: flex;
+            border-bottom: 2px solid #ddd;
+            margin-bottom: 20px;
+        }
+        .tab-button {
+            padding: 10px 20px;
+            border: none;
+            background-color: #f8f9fa;
+            cursor: pointer;
+            border-top-left-radius: 4px;
+            border-top-right-radius: 4px;
+            margin-right: 5px;
+        }
+        .tab-button.active {
+            background-color: #007bff;
+            color: white;
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        .analysis-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            background-color: white;
+        }
+        .analysis-table th,
+        .analysis-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        .analysis-table th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+        }
+        .analysis-table tr:hover {
+            background-color: #f5f5f5;
+        }
+        .section-header {
+            background-color: #e9ecef;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .array-value {
+            font-style: italic;
+            color: #6c757d;
+        }
+        .json-toggle {
+            margin: 10px 0;
+        }
+        .json-content {
+            display: none;
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>Influencer Analysis API Test</h1>
+    
+    <h2>Health Check</h2>
+    <button onclick="healthCheck()">Check API Health</button>
+    
+    <h2>Upload Images for Analysis</h2>
+    <form id="uploadForm">
+        <div class="form-group">
+            <label for="images">Select Images (up to 10):</label>
+            <input type="file" id="images" name="images" multiple accept="image/*" onchange="displaySelectedImages()">
+        </div>
+        
+        <div id="imagePreview" style="display: none;">
+            <h3>Selected Images & Captions:</h3>
+            <div id="imageGrid"></div>
+        </div>
+        
+        <button type="button" onclick="uploadImages()" id="analyzeBtn" style="display: none;">Analyze Images</button>
+    </form>
+    
+    <div id="result" class="result" style="display: none;"></div>
+
+    <script>
+        const API_BASE = 'http://localhost:3001';
+        let selectedFiles = [];
+        
+        function healthCheck() {
+            fetch(`${API_BASE}/api/health`)
+                .then(response => response.json())
+                .then(data => {
+                    showResult(JSON.stringify(data, null, 2), false);
+                })
+                .catch(error => {
+                    showResult(`Error: ${error.message}`, true);
+                });
+        }
+        
+        function displaySelectedImages() {
+            const fileInput = document.getElementById('images');
+            const files = fileInput.files;
+            selectedFiles = Array.from(files);
+            
+            if (files.length === 0) {
+                document.getElementById('imagePreview').style.display = 'none';
+                document.getElementById('analyzeBtn').style.display = 'none';
+                return;
+            }
+            
+            const imageGrid = document.getElementById('imageGrid');
+            imageGrid.innerHTML = '';
+            
+            Array.from(files).forEach((file, index) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const imageItem = document.createElement('div');
+                    imageItem.className = 'image-item';
+                    
+                    imageItem.innerHTML = `
+                        <img src="${e.target.result}" alt="Image ${index + 1}" class="image-preview">
+                        <div class="caption-input-container">
+                            <label>Caption for Image ${index + 1}:</label>
+                            <textarea 
+                                class="caption-input" 
+                                id="caption-${index}" 
+                                placeholder="Enter description or caption for this image (optional)..."
+                            ></textarea>
+                        </div>
+                    `;
+                    
+                    imageGrid.appendChild(imageItem);
+                };
+                reader.readAsDataURL(file);
+            });
+            
+            document.getElementById('imagePreview').style.display = 'block';
+            document.getElementById('analyzeBtn').style.display = 'block';
+        }
+        
+        function uploadImages() {
+            if (selectedFiles.length === 0) {
+                showResult('Please select at least one image.', true);
+                return;
+            }
+            
+            const formData = new FormData();
+            const captions = [];
+            
+            // Add files and collect captions
+            selectedFiles.forEach((file, index) => {
+                formData.append('images', file);
+                const captionInput = document.getElementById(`caption-${index}`);
+                captions.push(captionInput ? captionInput.value.trim() : '');
+            });
+            
+            // Add captions as JSON array
+            formData.append('captions', JSON.stringify(captions));
+            
+            showResult('Uploading and analyzing images...', false);
+            
+            fetch(`${API_BASE}/api/analyze-influencer`, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                showResult(JSON.stringify(data, null, 2), false);
+            })
+            .catch(error => {
+                showResult(`Error: ${error.message}`, true);
+            });
+        }
+        
+        function showResult(content, isError) {
+            const resultDiv = document.getElementById('result');
+            resultDiv.style.display = 'block';
+            resultDiv.className = isError ? 'result error' : 'result';
+            
+            if (isError) {
+                resultDiv.innerHTML = `<pre>${content}</pre>`;
+                return;
+            }
+            
+            try {
+                const data = typeof content === 'string' ? JSON.parse(content) : content;
+                
+                // Check if this is an analysis result
+                if (data.success && data.data) {
+                    resultDiv.innerHTML = formatAnalysisResult(data);
+                } else {
+                    // For other responses (like health check)
+                    resultDiv.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+                }
+            } catch (e) {
+                // If not JSON or can't parse, show as text
+                resultDiv.innerHTML = `<pre>${content}</pre>`;
+            }
+        }
+        
+        function formatAnalysisResult(response) {
+            const data = response.data;
+            let html = '<div class="results-container">';
+            
+            // Create tabs
+            html += '<div class="results-tabs">';
+            html += '<button class="tab-button active" onclick="showTab(\'summary\')">Analysis Summary</button>';
+            html += '<button class="tab-button" onclick="showTab(\'individual\')">Individual Images</button>';
+            html += '<button class="tab-button" onclick="showTab(\'raw\')">Raw JSON</button>';
+            html += '</div>';
+            
+            // Summary tab (main analysis results)
+            html += '<div id="summary-tab" class="tab-content active">';
+            html += formatMainAnalysis(data);
+            html += '</div>';
+            
+            // Individual images tab
+            html += '<div id="individual-tab" class="tab-content">';
+            html += formatIndividualAnalyses(data.individual_analyses);
+            html += '</div>';
+            
+            // Raw JSON tab
+            html += '<div id="raw-tab" class="tab-content">';
+            html += `<pre>${JSON.stringify(response, null, 2)}</pre>`;
+            html += '</div>';
+            
+            html += '</div>';
+            return html;
+        }
+        
+        function formatMainAnalysis(data) {
+            let html = '';
+            
+            // Iterate through all top-level properties except individual_analyses
+            Object.keys(data).forEach(key => {
+                if (key === 'individual_analyses' || key === 'total_images_analyzed' || key === 'timestamp') {
+                    return; // Skip these
+                }
+                
+                const section = data[key];
+                if (typeof section === 'object' && section !== null) {
+                    html += `<h3>${formatSectionTitle(key)}</h3>`;
+                    html += formatObjectAsTable(section);
+                }
+            });
+            
+            // Add metadata at the bottom
+            html += '<h3>Analysis Metadata</h3>';
+            html += '<table class="analysis-table">';
+            html += `<tr><td><strong>Total Images Analyzed</strong></td><td>${data.total_images_analyzed}</td></tr>`;
+            html += `<tr><td><strong>Analysis Timestamp</strong></td><td>${new Date(data.timestamp).toLocaleString()}</td></tr>`;
+            html += '</table>';
+            
+            return html;
+        }
+        
+        function formatIndividualAnalyses(analyses) {
+            if (!analyses || !Array.isArray(analyses)) {
+                return '<p>No individual analyses available.</p>';
+            }
+            
+            let html = '';
+            analyses.forEach((analysis, index) => {
+                html += `<h3>Image ${index + 1}</h3>`;
+                if (analysis.caption) {
+                    html += `<p><strong>Caption:</strong> ${analysis.caption}</p>`;
+                }
+                html += formatObjectAsTable(analysis.analysis);
+            });
+            
+            return html;
+        }
+        
+        function formatObjectAsTable(obj) {
+            if (!obj || typeof obj !== 'object') {
+                return '<p>No data available.</p>';
+            }
+            
+            let html = '<table class="analysis-table">';
+            
+            Object.keys(obj).forEach(key => {
+                const value = obj[key];
+                
+                if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                    // Nested object - create a section header
+                    html += `<tr class="section-header"><td colspan="2">${formatSectionTitle(key)}</td></tr>`;
+                    Object.keys(value).forEach(subKey => {
+                        html += `<tr><td><strong>${formatFieldName(subKey)}</strong></td><td>${formatValue(value[subKey])}</td></tr>`;
+                    });
+                } else {
+                    // Simple key-value pair
+                    html += `<tr><td><strong>${formatFieldName(key)}</strong></td><td>${formatValue(value)}</td></tr>`;
+                }
+            });
+            
+            html += '</table>';
+            return html;
+        }
+        
+        function formatSectionTitle(key) {
+            return key.split('_').map(word => 
+                word.charAt(0).toUpperCase() + word.slice(1)
+            ).join(' ');
+        }
+        
+        function formatFieldName(key) {
+            return key.split('_').map(word => 
+                word.charAt(0).toUpperCase() + word.slice(1)
+            ).join(' ');
+        }
+        
+        function formatValue(value) {
+            if (Array.isArray(value)) {
+                return `<span class="array-value">${value.join(', ')}</span>`;
+            } else if (typeof value === 'boolean') {
+                return value ? 'Yes' : 'No';
+            } else if (value === null || value === undefined) {
+                return '<em>Not specified</em>';
+            } else {
+                return String(value);
+            }
+        }
+        
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(`${tabName}-tab`).classList.add('active');
+            event.target.classList.add('active');
+        }
+    </script>
+</body>
+</html>
